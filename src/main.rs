@@ -293,11 +293,7 @@ impl Running {
                 self.camera.place(eye + back + Vec3::Y * 2.0, look);
             }
             None => {
-                // Raised, just in front of the city, looking down over the towers.
-                let tallest = city.towers.iter().map(|t| t.size.y).fold(10.0f32, f32::max);
-                let h = (tallest * 0.75).clamp(22.0, 70.0);
-                let eye = Vec3::new(0.0, h, city.half_extent.y + 10.0 + h * 0.45);
-                let look = Vec3::new(0.0, tallest * 0.2, -city.half_extent.y * 0.25);
+                let (eye, look) = home_view(&city);
                 self.camera.place(eye, look);
             }
         }
@@ -852,6 +848,18 @@ impl Running {
         self.renderer.theme = k;
         settings::save(&self.settings);
         self.say(&format!("THEME: {}", theme::THEMES[k].name), false);
+    }
+
+    /// H / Home: back to the usual view over the city (level, normal speed), flown there.
+    fn home_camera(&mut self) {
+        let Some(city) = &self.city else { return };
+        let (eye, look) = home_view(city);
+        self.autofly = None;
+        self.entering = None;
+        self.selected = None;
+        self.camera.speed = Camera::new().speed;
+        self.camera.fly_to(eye, look);
+        self.say("HOME VIEW", false);
     }
 
     /// P / the AUTOFLY chip: fly itself down the streets, or stop.
@@ -1542,6 +1550,7 @@ impl ApplicationHandler for App {
                                 KeyCode::KeyR if !event.repeat => s.reveal(),
                                 KeyCode::KeyV if !event.repeat => s.view_target(),
                                 KeyCode::KeyP if !event.repeat => s.toggle_autofly(),
+                                KeyCode::KeyH | KeyCode::Home if !event.repeat => s.home_camera(),
                                 KeyCode::KeyN if !event.repeat => s.next_track(),
                                 KeyCode::KeyM if !event.repeat => s.toggle_music(),
                                 KeyCode::KeyC if !event.repeat && !s.command_held() => {
@@ -1666,6 +1675,15 @@ impl ApplicationHandler for App {
             s.window.request_redraw();
         }
     }
+}
+
+/// The usual view of a city: raised, just in front of it, looking down over the towers.
+fn home_view(city: &City) -> (Vec3, Vec3) {
+    let tallest = city.towers.iter().map(|t| t.size.y).fold(10.0f32, f32::max);
+    let h = (tallest * 0.75).clamp(22.0, 70.0);
+    let eye = Vec3::new(0.0, h, city.half_extent.y + 10.0 + h * 0.45);
+    let look = Vec3::new(0.0, tallest * 0.2, -city.half_extent.y * 0.25);
+    (eye, look)
 }
 
 fn main() {

@@ -957,6 +957,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         ("DRAG (EITHER BUTTON)", "look around"),
         ("MOUSE WHEEL", "flying speed"),
         ("P", "fly itself (any key stops)"),
+        ("H  /  HOME", "back to the normal view over the city"),
         ("C  /  SHIFT + C", "colour scheme"),
         ("M", "music on / off (in the viewer: mute the video)"),
         ("N", "next track (or music on)"),
