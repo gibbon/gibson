@@ -46,6 +46,9 @@ const COLOUR: usize = 1;
 const HEIGHT: usize = 3;
 const CRT: usize = 7;
 const GLITCH: usize = 8;
+const VIGNETTE: usize = 4;
+const DARKNESS: usize = 5;
+const SOFTNESS: usize = 9;
 
 /// The demo's soundtrack: Voodoo People, then One Love from a minute in (both get
 /// going fast). N, near the end, goes back to Voodoo People.
@@ -64,22 +67,51 @@ const SCRIPT: &[Step] = &[
     Caption("MAKE IT YOURS", "COLOUR SCHEMES (C) AND EFFECTS (L), ALL LIVE."),
     Wait(1.5),
     Theme(1),
+    Wait(2.5),
+    Theme(1),
+    Wait(2.5),
+    // CRT up, and down again.
+    Caption("CRT", "AN OLD CURVED SCREEN: SCANLINES, SHADOW MASK, FLICKER."),
+    Slide(CRT, 95, 1.5),
+    Wait(2.0),
+    Slide(CRT, 0, 1.5),
+    Wait(1.0),
+    Slide(CRT, 60, 1.0),
+    // Glitch.
+    Caption("GLITCH", "THE SIGNAL BREAKS UP."),
+    Slide(GLITCH, 100, 0.6),
     Wait(3.0),
+    Slide(GLITCH, 25, 0.6),
+    Slide(CRT, 35, 0.8),
+    // Darker and seedier, then light.
+    Caption("VIGNETTE AND DARKNESS", "FROM SEEDY TO BRIGHT."),
     Theme(1),
-    Slide(CRT, 85, 1.5),
-    Wait(2.5),
-    Theme(1),
-    Slide(CRT, 35, 1.0),
-    Slide(COLOUR, 30, 1.5),
-    Slide(HEIGHT, 70, 1.5),
-    Wait(2.5),
+    Slide(VIGNETTE, 100, 1.2),
+    Slide(DARKNESS, 100, 1.2),
+    Wait(1.5),
+    Slide(VIGNETTE, 0, 1.2),
+    Slide(DARKNESS, 0, 1.2),
+    Wait(1.5),
+    Slide(VIGNETTE, 70, 0.8),
+    Slide(DARKNESS, 60, 0.8),
+    // Smoke colour and height.
+    Caption("SMOKE", "HOW MUCH, HOW HIGH, WHAT COLOUR."),
     Theme(-3),
-    Slide(COLOUR, 0, 0.5),
-    Slide(HEIGHT, 30, 0.5),
-    Slide(GLITCH, 95, 0.5),
-    Wait(2.5),
-    Slide(GLITCH, 25, 0.5),
-    Wait(3.0),
+    Slide(SMOKE, 100, 1.0),
+    Slide(COLOUR, 30, 1.2),
+    Slide(HEIGHT, 75, 1.2),
+    Wait(2.0),
+    Slide(COLOUR, 0, 0.6),
+    Slide(HEIGHT, 30, 0.6),
+    Slide(SMOKE, 50, 0.6),
+    // Soft, then crisp.
+    Caption("SOFTNESS", "A HAZY GLOW, OR SHARP."),
+    Slide(SOFTNESS, 100, 1.0),
+    Wait(1.5),
+    Slide(SOFTNESS, 0, 1.0),
+    Wait(1.0),
+    Slide(SOFTNESS, 40, 0.6),
+    Wait(1.5),
     // Into the pictures.
     Home,
     Wait(2.5),
