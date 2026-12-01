@@ -80,7 +80,13 @@ each release. Gibson uses an `ffmpeg` next to itself first, then the system's.
 gibson D:\Photos              # open a folder
 gibson ~/Movies/clip.mp4      # open a file's folder, with the player on it
 gibson --size 1920x1080       # exact window size in pixels (handy for recording)
+gibson --demo C:\gibson       # a scripted tour of a folder, for recording a trailer
 ```
+
+`--demo` flies itself through folders, pictures, video, search, the colour schemes,
+the LOOK effects and the hidden file, with captions, in about two and a half minutes.
+The script names towers in its own demo folder; any it can't find are skipped. Any
+key stops it, and settings it changed are put back.
 
 To always open at one size, add `window=1920x1080` to the settings file.
 

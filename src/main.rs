@@ -7,6 +7,7 @@ mod cache;
 mod audio;
 mod autofly;
 mod camera;
+mod demo;
 mod city;
 mod files;
 mod filetype;
@@ -121,6 +122,7 @@ struct Running {
     autofly: Option<autofly::AutoFly>, // flying itself down the streets (P)
     music: Option<audio::Audio>,       // the soundtrack, playing (M on/off)
     radio: Option<(radio::Radio, Instant, bool)>, // or a YouTube link's player: since, playing yet
+    demo: Option<demo::Demo>,          // --demo: the scripted tour, running
     hack: Option<Instant>,             // opening the garbage file: the copy sequence, since
     search: Option<String>,  // search box open, with its text
     matches: Vec<f32>,       // per tower: 1 name matches, 0.5 something inside it does
@@ -141,6 +143,7 @@ struct App {
     start_path: PathBuf,
     start_file: Option<PathBuf>, // given a file: open its folder and view it
     size: Option<(u32, u32)>,    // --size / window= setting: exact window size in pixels
+    demo: bool,                  // --demo: run the scripted tour
     state: Option<Running>,
 }
 
@@ -1116,6 +1119,7 @@ impl Running {
         let time = (now - self.start).as_secs_f32();
 
         self.handle_messages();
+        self.demo_tick();
         let t_msgs = t0.elapsed();
 
         // Fly
@@ -1447,6 +1451,7 @@ impl ApplicationHandler for App {
             settings: settings::Settings::default(),
             scrub_drag: None,
             look_open: false,
+            demo: None,
             look_drag: None,
             view_on_load: None,
             autofly: None,
@@ -1472,6 +1477,13 @@ impl ApplicationHandler for App {
         s.renderer.tower_fx = s.settings.tower_fx as u32;
         s.renderer.theme = s.settings.theme;
         s.apply_look();
+        if self.demo {
+            // From the default look (yours comes back afterwards), no cursor.
+            s.demo = Some(demo::Demo::new(s.settings.clone()));
+            s.settings.look = settings::look_defaults();
+            s.apply_look();
+            s.window.set_cursor_visible(false);
+        }
         let (gw, gh, gpx) = textgen::glyph_strip(&s.fonts);
         s.renderer.set_glyph_atlas(gw, gh, &gpx);
         s.view_on_load = self.start_file.take();
@@ -1482,11 +1494,23 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         let Some(s) = &mut self.state else { return };
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                s.demo_stop();
+                event_loop.exit()
+            }
             WindowEvent::Resized(size) => {
                 s.renderer.resize(size.width, size.height);
                 if let Some((r, ..)) = &s.radio {
                     r.place(&s.window);
+                }
+            }
+            WindowEvent::KeyboardInput { event, is_synthetic, .. } if s.demo.is_some() => {
+                // Any key stops the demo (not ones the system replays as the window
+                // gets focus, or held ones repeating).
+                if event.state == ElementState::Pressed && !is_synthetic && !event.repeat {
+                    log::info!("demo: stopped by {:?}", event.physical_key);
+                    s.demo_stop();
+                    s.say("DEMO STOPPED", false);
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -1700,15 +1724,16 @@ fn main() {
         }
     }
     logger.init();
-    // gibson [--size WxH] [folder or file]
+    // gibson [--size WxH] [--demo] [folder or file]
     let mut args = std::env::args_os().skip(1);
-    let (mut path_arg, mut size) = (None, settings::load().window);
+    let (mut path_arg, mut size, mut demo) = (None, settings::load().window, false);
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--size") => match args.next().and_then(|v| v.to_str().and_then(settings::parse_size)) {
                 Some(s) => size = Some(s),
                 None => log::warn!("--size wants WIDTHxHEIGHT, e.g. --size 1920x1080"),
             },
+            Some("--demo") => demo = true,
             Some(s) if s.starts_with("--size=") => size = settings::parse_size(&s[7..]).or(size),
             _ => path_arg = path_arg.or(Some(a)),
         }
@@ -1732,6 +1757,6 @@ fn main() {
     if let Some((w, h)) = size {
         log::info!("window {w}x{h}");
     }
-    let mut app = App { start_path, start_file, size, state: None };
+    let mut app = App { start_path, start_file, size, demo, state: None };
     event_loop.run_app(&mut app).expect("run");
 }
