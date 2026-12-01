@@ -18,6 +18,7 @@ enum Step {
     NextTrack,
     AutoFly(f32),        // fly itself for this long
     FlyOn,               // fly itself, and go straight on to the next step
+    FlyLevel,            // fly itself, level, at the height of the pictures on the towers
     Home,                // back to the view over the city
     FlyTo(&'static str), // fly to (and select) the tower with this name
     Enter(&'static str), // into this folder, and wait for its city
@@ -43,15 +44,37 @@ const HEIGHT: usize = 3;
 const CRT: usize = 7;
 const GLITCH: usize = 8;
 
-/// The demo's soundtrack: Voodoo People and One Love, taking turns (both get going fast).
-const TRACKS: [&str; 2] = ["vpCTMddpQNs", "iohbzmcX6zg"];
+/// The demo's soundtrack: Voodoo People, then One Love from a minute in (both get
+/// going fast). N, near the end, goes back to Voodoo People.
+const VOODOO_PEOPLE: &str = "vpCTMddpQNs";
+const ONE_LOVE: &str = "iohbzmcX6zg";
+const SWITCH_AT: f32 = 60.0;
 
 const SCRIPT: &[Step] = &[
     // Over the city, the music on, then flying itself through the smoke.
     Music,
     Caption("GIBSON", "A 3D FILE BROWSER. YOUR FOLDERS, AS A CITY."),
     Wait(4.5),
-    AutoFly(12.0),
+    FlyOn,
+    Wait(4.0),
+    // Showing the range while it flies: colour schemes, smoke colour, CRT, glitch.
+    Caption("MAKE IT YOURS", "COLOUR SCHEMES (C) AND EFFECTS (L), ALL LIVE."),
+    Wait(1.0),
+    Theme(1),
+    Wait(2.0),
+    Theme(1),
+    Slide(CRT, 85, 1.0),
+    Wait(1.5),
+    Theme(1),
+    Slide(COLOUR, 30, 1.0),
+    Wait(1.5),
+    Slide(COLOUR, 0, 0.3),
+    Slide(CRT, 35, 0.3),
+    Theme(-3),
+    Slide(GLITCH, 95, 0.4),
+    Wait(2.0),
+    Slide(GLITCH, 25, 0.4),
+    Wait(2.0),
     Home,
     Wait(3.0),
     // A file's tower, then into a folder and out again.
@@ -104,7 +127,7 @@ const SCRIPT: &[Step] = &[
     Wait(2.0),
     Enter("vids"),
     Wait(1.0),
-    FlyOn,
+    FlyLevel,
     Wait(10.0),
     Caption("TOWER EFFECTS", "T CHANGES HOW THE PICTURES ON THE TOWERS LOOK."),
     TowerFx(1),
@@ -137,19 +160,9 @@ const SCRIPT: &[Step] = &[
     Wait(1.5),
     Search("manifesto"),
     Wait(4.0),
-    // Colour schemes.
-    Home,
-    Caption("COLOUR SCHEMES", "C CYCLES THROUGH THEM."),
-    Wait(2.0),
-    Theme(1),
-    Wait(2.5),
-    Theme(1),
-    Wait(2.5),
-    Theme(1),
-    Wait(2.5),
-    Theme(-3),
-    Wait(1.0),
     // The LOOK panel, live.
+    Home,
+    Wait(2.0),
     LookOpen(true),
     Caption("THE LOOK", "L OPENS LIVE SLIDERS FOR THE ATMOSPHERE."),
     Wait(2.0),
@@ -195,12 +208,14 @@ pub struct Demo {
     started: bool,        // the current step has done its opening move
     from: u32,            // Slide: the slider's value when it started
     caption: Option<(&'static str, &'static str, Instant)>, // showing, since
+    start: Instant,       // the demo began
+    switched: bool,       // on to the second track
     saved: settings::Settings, // to put back afterwards
 }
 
 impl Demo {
     pub fn new(saved: settings::Settings) -> Demo {
-        Demo { step: 0, since: Instant::now(), started: false, from: 0, caption: None, saved }
+        Demo { step: 0, since: Instant::now(), started: false, from: 0, caption: None, start: Instant::now(), switched: false, saved }
     }
 
     /// For the HUD: the caption, its line typed out so far, and the cursor blinking.
@@ -215,6 +230,15 @@ impl Demo {
 impl Running {
     /// Runs the demo's current step; on to the next when it's done.
     pub(crate) fn demo_tick(&mut self) {
+        let Some(d) = &self.demo else { return };
+        if !d.switched && d.start.elapsed().as_secs_f32() >= SWITCH_AT {
+            if let Some((r, ..)) = &self.radio {
+                r.play(ONE_LOVE);
+            }
+            if let Some(d) = &mut self.demo {
+                d.switched = true;
+            }
+        }
         let Some(d) = &self.demo else { return };
         let Some(&step) = SCRIPT.get(d.step) else {
             self.demo_stop();
@@ -250,7 +274,7 @@ impl Running {
             Music => {
                 self.music = None;
                 self.radio = None;
-                self.start_radio_with(DEFAULT_MUSIC, &TRACKS);
+                self.start_radio_with(DEFAULT_MUSIC, &[VOODOO_PEOPLE]);
                 true
             }
             NextTrack => {
@@ -272,6 +296,23 @@ impl Running {
             FlyOn => {
                 if self.autofly.is_none() {
                     self.toggle_autofly();
+                }
+                true
+            }
+            FlyLevel => {
+                if self.autofly.is_none() {
+                    self.toggle_autofly();
+                }
+                // The pictures are high on their towers: the middle of a tower's top square.
+                let h = self.city.as_ref().and_then(|c| {
+                    let mut hs: Vec<f32> =
+                        c.towers.iter().filter(|t| t.pv_kind.is_some()).map(|t| t.size.y - t.size.x * 0.5).collect();
+                    hs.sort_by(f32::total_cmp);
+                    hs.get(hs.len() / 2).copied()
+                });
+                if let (Some(af), Some(h)) = (&mut self.autofly, h) {
+                    af.level = Some(h.max(4.0));
+                    log::info!("demo: flying level at {:.1}", h.max(4.0));
                 }
                 true
             }

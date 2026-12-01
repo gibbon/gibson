@@ -256,6 +256,13 @@ impl Radio {
         let _ = self.view.evaluate_script("skip()");
     }
 
+    /// This YouTube video, now.
+    pub fn play(&self, id: &str) {
+        if safe_id(id, 6..=20) {
+            let _ = self.view.evaluate_script(&format!("p && p.loadVideoById('{id}')"));
+        }
+    }
+
     /// Hands the keyboard back to Gibson (after a click on the player).
     pub fn give_back_focus(&self) {
         let _ = self.view.focus_parent();
@@ -286,6 +293,7 @@ impl Radio {
     pub fn place(&self, _window: &Window) {}
     pub fn set_paused(&mut self, _paused: bool) {}
     pub fn next(&self) {}
+    pub fn play(&self, _id: &str) {}
     pub fn give_back_focus(&self) {}
     pub fn poll(&self) -> Option<Event> {
         None

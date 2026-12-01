@@ -15,6 +15,7 @@ pub struct AutoFly {
     dir: (i32, i32),     // street direction
     dive: u32,           // waypoints left down in the streets (0 = up on the roofs)
     rng: Rng,
+    pub level: Option<f32>, // fly at this height, eyes level (no climbs or dives)
 }
 
 /// A street crossing's position (cell corners: between the towers).
@@ -54,7 +55,7 @@ impl AutoFly {
         } else {
             (0, if facing.z < 0.0 { -1 } else { 1 })
         };
-        let mut a = AutoFly { pts: VecDeque::new(), s: 0.0, at: (i, j), dir, dive: 0, rng: Rng(seed) };
+        let mut a = AutoFly { pts: VecDeque::new(), s: 0.0, at: (i, j), dir, dive: 0, rng: Rng(seed), level: None };
         let first = crossing(city, i, j, from.y.clamp(6.0, 60.0));
         let back = from - (first - from).normalize_or(Vec3::Z) * 10.0;
         a.pts.extend([back, from, first]);
@@ -84,6 +85,9 @@ impl AutoFly {
             .unwrap_or((-dx, -dz)); // a dead end (tiny city): turn back
         self.dir = d;
         self.at = step(d, self.at);
+        if let Some(h) = self.level {
+            return crossing(city, self.at.0, self.at.1, h);
+        }
         // Up at roof level (just over most towers), diving now and then.
         if self.dive > 0 {
             self.dive -= 1;
@@ -112,6 +116,9 @@ impl AutoFly {
         // Eyes level or down, never up at the empty sky (even while climbing).
         // ...and not steeply down either (about 30° at most), even in a dive.
         let flat = Vec3::new(look.x - pos.x, 0.0, look.z - pos.z).length().max(1.0);
+        if self.level.is_some() {
+            return (pos.max(Vec3::new(f32::MIN, 1.5, f32::MIN)), Vec3::new(look.x, pos.y - flat * 0.04, look.z));
+        }
         let look = Vec3::new(look.x, look.y.min(pos.y - flat * 0.1).max(pos.y - flat * 0.55) - 1.5, look.z);
         (pos.max(Vec3::new(f32::MIN, 1.5, f32::MIN)), look)
     }
