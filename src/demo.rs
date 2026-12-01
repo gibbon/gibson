@@ -11,6 +11,7 @@ use crate::{settings, theme, viewer, Running, DEFAULT_MUSIC};
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug)]
+#[allow(dead_code)] // not every kind of step is in the script at any one time
 enum Step {
     Wait(f32),
     Caption(&'static str, &'static str), // the caption bar: what's being shown, and a line on it
@@ -51,12 +52,18 @@ const ONE_LOVE: &str = "iohbzmcX6zg";
 const SWITCH_AT: f32 = 60.0;
 
 const SCRIPT: &[Step] = &[
-    // Over the city, the music on, then flying itself through the smoke.
+    // Over the city with the music on, then straight into the pictures.
     Music,
     Caption("GIBSON", "A 3D FILE BROWSER. YOUR FOLDERS, AS A CITY."),
-    Wait(4.5),
-    FlyOn,
     Wait(4.0),
+    Caption("FOLDERS", "FLY INTO ONE TO OPEN IT."),
+    FlyTo("pics"),
+    Wait(2.0),
+    Enter("pics"),
+    Wait(1.0),
+    Caption("PICTURES", "THEY SHOW ON THEIR TOWERS."),
+    FlyOn,
+    Wait(5.0),
     // Showing the range while it flies: colour schemes, smoke colour, CRT, glitch.
     Caption("MAKE IT YOURS", "COLOUR SCHEMES (C) AND EFFECTS (L), ALL LIVE."),
     Wait(1.0),
@@ -74,28 +81,7 @@ const SCRIPT: &[Step] = &[
     Slide(GLITCH, 95, 0.4),
     Wait(2.0),
     Slide(GLITCH, 25, 0.4),
-    Wait(2.0),
-    Home,
     Wait(3.0),
-    // A file's tower, then into a folder and out again.
-    Caption("EVERY TOWER IS A FILE", "ITS NAME, SIZE AND WHAT'S INSIDE, ON THE WALLS. CLICK ONE TO FLY THERE."),
-    FlyTo("hack_the_planet.txt"),
-    Wait(5.0),
-    Caption("FOLDERS", "FLY INTO ONE TO OPEN IT. BACKSPACE TAKES YOU BACK UP."),
-    FlyTo("crew"),
-    Wait(2.5),
-    Enter("crew"),
-    Wait(1.5),
-    AutoFly(6.0),
-    Up,
-    Wait(1.5),
-    // Pictures: on the towers, then in the viewer with its effects.
-    Caption("PICTURES", "THEY SHOW ON THEIR TOWERS."),
-    FlyTo("pics"),
-    Wait(2.0),
-    Enter("pics"),
-    Wait(1.0),
-    AutoFly(8.0),
     Caption("PICTURES", "DOUBLE-CLICK ONE TO OPEN IT."),
     Pick(PvKind::Image),
     Wait(3.0),
