@@ -135,7 +135,8 @@ const SCRIPT: &[Step] = &[
     TowerFx(-2),
     Wait(2.0),
     Caption("PLAYING A VIDEO", "DOUBLE-CLICK ONE TO PLAY IT."),
-    Pick(PvKind::Video),
+    Pick(PvKind::Video), // the nearest, unless this one's here:
+    FlyTo("Mike.Judge's.Beavis.and.Butt-Head.S03E23.Oldholio.1080p.HULU.WEB-DL.AAC2.0.H.264-NTb.mkv"),
     Wait(3.0),
     View,
     Caption("PLAYING A VIDEO", "E CHANGES THE EFFECT, LIVE, AS IT PLAYS."),
