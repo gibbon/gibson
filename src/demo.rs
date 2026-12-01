@@ -20,6 +20,8 @@ enum Step {
     AutoFly(f32),        // fly itself for this long
     FlyOn,               // fly itself, and go straight on to the next step
     FlyLevel,            // fly itself, level, at the height of the pictures on the towers
+                         // (a small folder: round its towers, looking in)
+    Speed(f32),          // flying speed (Home puts it back to normal)
     Home,                // back to the view over the city
     FlyTo(&'static str), // fly to (and select) the tower with this name
     Enter(&'static str), // into this folder, and wait for its city
@@ -52,10 +54,35 @@ const ONE_LOVE: &str = "iohbzmcX6zg";
 const SWITCH_AT: f32 = 60.0;
 
 const SCRIPT: &[Step] = &[
-    // Over the city with the music on, then straight into the pictures.
+    // Over the city with the music on, flying itself through the smoke, and
+    // showing the range as it goes: colour schemes, smoke, CRT, glitch.
     Music,
     Caption("GIBSON", "A 3D FILE BROWSER. YOUR FOLDERS, AS A CITY."),
     Wait(4.0),
+    FlyOn,
+    Wait(5.0),
+    Caption("MAKE IT YOURS", "COLOUR SCHEMES (C) AND EFFECTS (L), ALL LIVE."),
+    Wait(1.5),
+    Theme(1),
+    Wait(3.0),
+    Theme(1),
+    Slide(CRT, 85, 1.5),
+    Wait(2.5),
+    Theme(1),
+    Slide(CRT, 35, 1.0),
+    Slide(COLOUR, 30, 1.5),
+    Slide(HEIGHT, 70, 1.5),
+    Wait(2.5),
+    Theme(-3),
+    Slide(COLOUR, 0, 0.5),
+    Slide(HEIGHT, 30, 0.5),
+    Slide(GLITCH, 95, 0.5),
+    Wait(2.5),
+    Slide(GLITCH, 25, 0.5),
+    Wait(3.0),
+    // Into the pictures.
+    Home,
+    Wait(2.5),
     Caption("FOLDERS", "FLY INTO ONE TO OPEN IT."),
     FlyTo("pics"),
     Wait(2.0),
@@ -63,25 +90,7 @@ const SCRIPT: &[Step] = &[
     Wait(1.0),
     Caption("PICTURES", "THEY SHOW ON THEIR TOWERS."),
     FlyLevel,
-    Wait(5.0),
-    // Showing the range while it flies: colour schemes, smoke colour, CRT, glitch.
-    Caption("MAKE IT YOURS", "COLOUR SCHEMES (C) AND EFFECTS (L), ALL LIVE."),
-    Wait(1.0),
-    Theme(1),
-    Wait(2.0),
-    Theme(1),
-    Slide(CRT, 85, 1.0),
-    Wait(1.5),
-    Theme(1),
-    Slide(COLOUR, 30, 1.0),
-    Wait(1.5),
-    Slide(COLOUR, 0, 0.3),
-    Slide(CRT, 35, 0.3),
-    Theme(-3),
-    Slide(GLITCH, 95, 0.4),
-    Wait(2.0),
-    Slide(GLITCH, 25, 0.4),
-    Wait(3.0),
+    Wait(9.0),
     Caption("PICTURES", "DOUBLE-CLICK ONE TO OPEN IT."),
     Pick(PvKind::Image),
     Wait(3.0),
@@ -112,9 +121,12 @@ const SCRIPT: &[Step] = &[
     FlyTo("vids"),
     Wait(2.0),
     Enter("vids"),
-    Wait(1.0),
+    // Stop among the videos while their previews load, then past them, slowly.
+    Pick(PvKind::Video),
+    Wait(6.0),
+    Speed(13.0),
     FlyLevel,
-    Wait(10.0),
+    Wait(14.0),
     Caption("TOWER EFFECTS", "T CHANGES HOW THE PICTURES ON THE TOWERS LOOK."),
     TowerFx(1),
     Wait(3.5),
@@ -195,13 +207,15 @@ pub struct Demo {
     from: u32,            // Slide: the slider's value when it started
     caption: Option<(&'static str, &'static str, Instant)>, // showing, since
     start: Instant,       // the demo began
+    root: std::path::PathBuf, // the demo's folder
+    into: Option<std::path::PathBuf>, // Enter: the folder going into
     switched: bool,       // on to the second track
     saved: settings::Settings, // to put back afterwards
 }
 
 impl Demo {
-    pub fn new(saved: settings::Settings) -> Demo {
-        Demo { step: 0, since: Instant::now(), started: false, from: 0, caption: None, start: Instant::now(), switched: false, saved }
+    pub fn new(saved: settings::Settings, root: std::path::PathBuf) -> Demo {
+        Demo { root, into: None, step: 0, since: Instant::now(), started: false, from: 0, caption: None, start: Instant::now(), switched: false, saved }
     }
 
     /// For the HUD: the caption, its line typed out so far, and the cursor blinking.
@@ -296,11 +310,20 @@ impl Running {
                     hs.sort_by(f32::total_cmp);
                     hs.get(hs.len() / 2).copied()
                 });
-                if let (Some(af), Some(h)) = (&mut self.autofly, h) {
+                let pos = self.camera.pos;
+                if let (Some(af), Some(h), Some(city)) = (&mut self.autofly, h, &self.city) {
                     af.level = Some(h.max(4.0));
                     af.side = 0.6; // looking at the towers going by, not down the street
+                    if city.cols < 4 || city.rows < 4 {
+                        af.orbit(city, pos, h.max(4.0));
+                        log::info!("demo: circling the towers");
+                    }
                     log::info!("demo: flying level at {:.1}", h.max(4.0));
                 }
+                true
+            }
+            Speed(v) => {
+                self.camera.speed = v;
                 true
             }
             Home => {
@@ -317,18 +340,34 @@ impl Running {
             Enter(name) => {
                 if first {
                     match self.demo_tower(name) {
-                        Some(i) => self.enter(i),
+                        Some(i) => {
+                            self.enter(i);
+                            if let Some(d) = &mut self.demo {
+                                d.into = self.city.as_ref().map(|c| c.towers[i].entry.path.clone());
+                            }
+                        }
                         None => return true,
                     }
                 }
-                // In once the city here is that folder's (or give up after a while).
                 let there = self.path.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(name));
-                (there && ready) || t > 15.0
+                // Not in yet (the flight in was interrupted?): just open it.
+                if !there && t > 6.0 && self.loading.is_none() {
+                    if let Some(p) = self.demo.as_mut().and_then(|d| d.into.take()) {
+                        log::info!("demo: opening {} directly", p.display());
+                        self.load(p, false);
+                    }
+                }
+                (there && ready) || t > 20.0
             }
             Up => {
+                // Back to the demo's folder (wherever we've got to).
+                let root = self.demo.as_ref().map(|d| d.root.clone());
                 if first {
                     self.autofly = None;
-                    self.go_up();
+                    match &root {
+                        Some(r) if *r != self.path => self.load(r.clone(), false),
+                        _ => return true,
+                    }
                 }
                 (!first && ready) || t > 15.0
             }

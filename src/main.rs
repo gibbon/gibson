@@ -71,6 +71,7 @@ const DEFAULT_MUSIC: &str = "https://www.youtube.com/watch?v=k07cflKCl-Y&list=PL
 const DEFAULT_TRACKS: [&str; 5] = ["k07cflKCl-Y", "vpCTMddpQNs", "3pBQEbeUlRc", "iohbzmcX6zg", "Wr_wFh46V7I"];
 const MAX_PLAYING: usize = 4; // videos playing at once (the nearest)
 const PLAY_DISTANCE: f32 = 170.0;
+const CLIPS_KEPT: usize = 8; // decoded video previews kept for coming back past
 
 struct Running {
     window: Arc<Window>,
@@ -209,9 +210,11 @@ impl Running {
                     self.clip_loading.remove(&index);
                     match clip {
                         Some(f) => {
+                            log::info!("video preview ready: tower {index}, {} frames", f.frames.len());
                             self.clips.insert(index, (f, usize::MAX));
                         }
                         None => {
+                            log::info!("video preview failed: tower {index}");
                             self.clip_failed.insert(index);
                         }
                     }
@@ -392,13 +395,24 @@ impl Running {
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         let wanted: Vec<usize> = near.iter().take(MAX_PLAYING).map(|&(_, i)| i).collect();
 
-        // Out of range: back to the still frame, and free the frames.
+        // Out of range: back to the still frame. The frames are kept (the nearest
+        // CLIPS_KEPT), so coming back past plays at once.
         let gone: Vec<usize> = self.clips.keys().copied().filter(|i| !wanted.contains(i)).collect();
-        for i in gone {
-            self.clips.remove(&i);
-            let t = &city.towers[i];
-            if let (Some(layer), Some(still)) = (t.pv_layer, &t.pv_still) {
-                self.renderer.upload_preview(layer, still);
+        for &i in &gone {
+            let Some((_, shown)) = self.clips.get_mut(&i) else { continue };
+            if *shown != usize::MAX {
+                *shown = usize::MAX;
+                let t = &city.towers[i];
+                if let (Some(layer), Some(still)) = (t.pv_layer, &t.pv_still) {
+                    self.renderer.upload_preview(layer, still);
+                }
+            }
+        }
+        if self.clips.len() > CLIPS_KEPT {
+            let mut far: Vec<(f32, usize)> = gone.iter().map(|&i| (city.towers[i].base.distance(cam), i)).collect();
+            far.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (_, i) in far.into_iter().take(self.clips.len() - CLIPS_KEPT) {
+                self.clips.remove(&i);
             }
         }
         let mut cuts: Vec<(usize, f32)> = Vec::new();
@@ -1489,7 +1503,7 @@ impl ApplicationHandler for App {
         s.apply_look();
         if self.demo {
             // From the default look (yours comes back afterwards), no cursor.
-            s.demo = Some(demo::Demo::new(s.settings.clone()));
+            s.demo = Some(demo::Demo::new(s.settings.clone(), self.start_path.clone()));
             s.settings.look = settings::look_defaults();
             s.apply_look();
             s.window.set_cursor_visible(false);

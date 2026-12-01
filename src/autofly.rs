@@ -17,6 +17,17 @@ pub struct AutoFly {
     rng: Rng,
     pub level: Option<f32>, // fly at this height, eyes level (no climbs or dives)
     pub side: f32,          // when level: look this far off to the side (radians, + = left)
+    orbit: Option<Orbit>,   // circling a small city instead (its streets are just its edges)
+}
+
+/// Round and round a small city, looking in at the towers.
+struct Orbit {
+    centre: Vec3,
+    radius: f32,
+    height: f32,
+    angle: f32,
+    from: Vec3, // where the camera was: it glides out to the circle
+    t: f32,
 }
 
 /// A street crossing's position (cell corners: between the towers).
@@ -56,7 +67,7 @@ impl AutoFly {
         } else {
             (0, if facing.z < 0.0 { -1 } else { 1 })
         };
-        let mut a = AutoFly { pts: VecDeque::new(), s: 0.0, at: (i, j), dir, dive: 0, rng: Rng(seed), level: None, side: 0.0 };
+        let mut a = AutoFly { pts: VecDeque::new(), s: 0.0, at: (i, j), dir, dive: 0, rng: Rng(seed), level: None, side: 0.0, orbit: None };
         let first = crossing(city, i, j, from.y.clamp(6.0, 60.0));
         let back = from - (first - from).normalize_or(Vec3::Z) * 10.0;
         a.pts.extend([back, from, first]);
@@ -99,8 +110,34 @@ impl AutoFly {
         crossing(city, self.at.0, self.at.1, h)
     }
 
+    /// Circle the city at `height`, just outside its towers, looking in (from the
+    /// camera at `from`, gliding out to the circle).
+    pub fn orbit(&mut self, city: &City, from: Vec3, height: f32) {
+        let towers: Vec<_> = city.towers.iter().filter(|t| !t.secret).collect();
+        if towers.is_empty() {
+            return;
+        }
+        let centre = towers.iter().map(|t| t.base).sum::<Vec3>() / towers.len() as f32;
+        let centre = Vec3::new(centre.x, 0.0, centre.z);
+        let reach = towers
+            .iter()
+            .map(|t| Vec3::new(t.base.x - centre.x, 0.0, t.base.z - centre.z).length() + t.size.x * 0.75)
+            .fold(0.0f32, f32::max);
+        let angle = (from.z - centre.z).atan2(from.x - centre.x);
+        self.orbit = Some(Orbit { centre, radius: reach + 10.0, height, angle, from, t: 0.0 });
+    }
+
     /// Advances `speed` units along the route; returns where to be and where to look.
     pub fn step(&mut self, city: &City, dt: f32, speed: f32) -> (Vec3, Vec3) {
+        if let Some(o) = &mut self.orbit {
+            o.t += dt;
+            o.angle += speed * 0.45 * dt / o.radius;
+            let on = o.centre + Vec3::new(o.angle.cos() * o.radius, o.height, o.angle.sin() * o.radius);
+            let k = (o.t / 3.0).clamp(0.0, 1.0);
+            let pos = o.from.lerp(on, k * k * (3.0 - 2.0 * k));
+            let look = o.centre + Vec3::Y * (o.height * 0.85);
+            return (pos, look);
+        }
         let len = self.pts[1].distance(self.pts[2]).max(1.0);
         self.s += speed * dt / len;
         while self.s >= 1.0 {
