@@ -124,6 +124,7 @@ struct Running {
     music: Option<audio::Audio>,       // the soundtrack, playing (M on/off)
     radio: Option<(radio::Radio, Instant, bool)>, // or a YouTube link's player: since, playing yet
     demo: Option<demo::Demo>,          // --demo: the scripted tour, running
+    quit: bool,                        // close the window (the demo's done)
     hack: Option<Instant>,             // opening the garbage file: the copy sequence, since
     search: Option<String>,  // search box open, with its text
     matches: Vec<f32>,       // per tower: 1 name matches, 0.5 something inside it does
@@ -1476,6 +1477,7 @@ impl ApplicationHandler for App {
             scrub_drag: None,
             look_open: false,
             demo: None,
+            quit: false,
             look_drag: None,
             view_on_load: None,
             autofly: None,
@@ -1712,6 +1714,9 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 if s.renderer.size().0 > 0 {
                     s.frame();
+                }
+                if s.quit {
+                    event_loop.exit();
                 }
             }
             _ => {}

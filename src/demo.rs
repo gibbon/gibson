@@ -17,6 +17,7 @@ enum Step {
     Caption(&'static str, &'static str), // the caption bar: what's being shown, and a line on it
     Music,
     NextTrack,
+    Track(&'static str), // play this track now
     AutoFly(f32),        // fly itself for this long
     FlyOn,               // fly itself, and go straight on to the next step
     FlyLevel,            // fly itself, level, at the height of the pictures on the towers
@@ -51,10 +52,11 @@ const DARKNESS: usize = 5;
 const SOFTNESS: usize = 9;
 
 /// The demo's soundtrack: Voodoo People, then One Love from a minute in (both get
-/// going fast). N, near the end, goes back to Voodoo People.
+/// going fast). Near the end, another track from the soundtrack.
 const VOODOO_PEOPLE: &str = "vpCTMddpQNs";
 const ONE_LOVE: &str = "iohbzmcX6zg";
 const SWITCH_AT: f32 = 60.0;
+const END_TRACK: &str = "3pBQEbeUlRc"; // Open Up
 
 const SCRIPT: &[Step] = &[
     // Over the city with the music on, flying itself through the smoke, and
@@ -215,7 +217,7 @@ const SCRIPT: &[Step] = &[
     Wait(1.0),
     // The radio, and out.
     Caption("PIRATE RADIO", "THE SOUNDTRACK PLAYS IN THE CORNER. M ON / OFF, N NEXT TRACK."),
-    NextTrack,
+    Track(END_TRACK),
     Home,
     Wait(5.0),
     Caption("HACK THE PLANET", "GIBSON. FREE FOR WINDOWS, MAC AND LINUX: GITHUB.COM/GIBBON/GIBSON"),
@@ -264,6 +266,7 @@ impl Running {
         let Some(d) = &self.demo else { return };
         let Some(&step) = SCRIPT.get(d.step) else {
             self.demo_stop();
+            self.quit = true; // played to the end: out (a key stopping it stays in)
             return;
         };
         let (t, first) = (d.since.elapsed().as_secs_f32(), !d.started);
@@ -302,6 +305,12 @@ impl Running {
             NextTrack => {
                 if self.radio.is_some() {
                     self.next_track();
+                }
+                true
+            }
+            Track(id) => {
+                if let Some((r, ..)) = &self.radio {
+                    r.play(id);
                 }
                 true
             }
