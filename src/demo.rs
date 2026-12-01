@@ -6,6 +6,7 @@
 // The script names towers in the demo folder (C:\gibson); a step whose tower
 // isn't there is skipped.
 
+use crate::preview::PvKind;
 use crate::{settings, theme, viewer, Running, DEFAULT_MUSIC};
 use std::time::Instant;
 
@@ -21,8 +22,10 @@ enum Step {
     FlyTo(&'static str), // fly to (and select) the tower with this name
     Enter(&'static str), // into this folder, and wait for its city
     Up,                  // to the parent folder, and wait for its city
-    View,                // the viewer, on the first picture / video here
+    Pick(PvKind),        // fly to (and select) the nearest picture / video here
+    View,                // the viewer on it (as a double-click would), effect CLEAN, muted
     ViewerFx,            // the viewer's next effect
+    NextItem,            // the viewer's next picture / video
     CloseViewer,
     TowerFx(i32),
     Theme(i32),
@@ -64,19 +67,34 @@ const SCRIPT: &[Step] = &[
     Up,
     Wait(1.5),
     // Pictures: on the towers, then in the viewer with its effects.
-    Caption("PICTURES", "THEY SHOW ON THEIR TOWERS. DOUBLE-CLICK ONE FOR THE VIEWER."),
+    Caption("PICTURES", "THEY SHOW ON THEIR TOWERS."),
     FlyTo("pics"),
     Wait(2.0),
     Enter("pics"),
     Wait(1.0),
-    AutoFly(6.0),
-    View,
-    Caption("THE VIEWER", "FULL SIZE, WITH EFFECTS: E STEPS THROUGH THEM."),
+    AutoFly(8.0),
+    Caption("PICTURES", "DOUBLE-CLICK ONE TO OPEN IT."),
+    Pick(PvKind::Image),
     Wait(3.0),
-    ViewerFx,
+    View,
+    Caption("THE VIEWER", "[ AND ] STEP THROUGH THE PICTURES. E CHANGES THE EFFECT."),
     Wait(2.5),
     ViewerFx,
-    Wait(2.5),
+    Wait(2.0),
+    NextItem,
+    Wait(2.0),
+    ViewerFx,
+    Wait(2.0),
+    NextItem,
+    Wait(2.0),
+    ViewerFx,
+    Wait(2.0),
+    NextItem,
+    Wait(2.0),
+    ViewerFx,
+    Wait(2.0),
+    ViewerFx,
+    Wait(2.0),
     CloseViewer,
     Up,
     Wait(1.0),
@@ -86,13 +104,32 @@ const SCRIPT: &[Step] = &[
     Wait(2.0),
     Enter("vids"),
     Wait(1.0),
-    AutoFly(7.0),
+    FlyOn,
+    Wait(10.0),
     Caption("TOWER EFFECTS", "T CHANGES HOW THE PICTURES ON THE TOWERS LOOK."),
     TowerFx(1),
-    Wait(3.0),
+    Wait(3.5),
     TowerFx(1),
-    Wait(3.0),
+    Wait(3.5),
     TowerFx(-2),
+    Wait(2.0),
+    Caption("PLAYING A VIDEO", "DOUBLE-CLICK ONE TO PLAY IT."),
+    Pick(PvKind::Video),
+    Wait(3.0),
+    View,
+    Caption("PLAYING A VIDEO", "E CHANGES THE EFFECT, LIVE, AS IT PLAYS."),
+    Wait(3.0),
+    ViewerFx,
+    Wait(2.5),
+    ViewerFx,
+    Wait(2.5),
+    ViewerFx,
+    Wait(2.5),
+    ViewerFx,
+    Wait(2.5),
+    ViewerFx,
+    Wait(2.5),
+    CloseViewer,
     Up,
     Wait(1.0),
     // Search.
@@ -267,11 +304,40 @@ impl Running {
                 }
                 (!first && ready) || t > 15.0
             }
+            Pick(kind) => {
+                let pos = self.camera.pos;
+                let near = self.city.as_ref().and_then(|c| {
+                    let ok = |i: &usize| c.towers[*i].pv_kind == Some(kind) && c.towers[*i].layer.is_some();
+                    (0..c.towers.len()).filter(ok).min_by(|&a, &b| {
+                        c.towers[a].base.distance_squared(pos).total_cmp(&c.towers[b].base.distance_squared(pos))
+                    })
+                });
+                if let Some(i) = near {
+                    self.fly_to(i);
+                    self.selected = Some(i);
+                }
+                true
+            }
             View => {
-                if let Some(city) = &self.city {
-                    if let Some(i) = city.towers.iter().position(|t| t.pv_kind.is_some()) {
-                        self.autofly = None;
-                        self.view_tower(i);
+                let pick = self.selected.or_else(|| self.city.as_ref()?.towers.iter().position(|t| t.pv_kind.is_some()));
+                if let Some(i) = pick {
+                    self.autofly = None;
+                    self.set_effect(0);
+                    self.view_tower(i);
+                    if let Some(v) = &mut self.viewer {
+                        if !v.muted {
+                            v.toggle_mute(); // the soundtrack plays on
+                        }
+                    }
+                }
+                true
+            }
+            NextItem => {
+                let screen = self.renderer.size();
+                if let Some(v) = &mut self.viewer {
+                    v.step(1, screen);
+                    if !v.muted {
+                        v.toggle_mute();
                     }
                 }
                 true

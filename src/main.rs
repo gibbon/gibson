@@ -814,7 +814,11 @@ impl Running {
 
     /// Keeps the soundtrack looping, and hushes it while a video with sound plays.
     fn tend_music(&mut self) {
-        let video_sound = self.viewer.as_ref().and_then(|v| v.video.as_ref()).is_some_and(|vi| vi.audio.is_some());
+        // (a muted video lets the music play on)
+        let video_sound = self
+            .viewer
+            .as_ref()
+            .is_some_and(|v| !v.muted && v.video.as_ref().is_some_and(|vi| vi.audio.is_some()));
         if let Some((r, since, playing)) = &mut self.radio {
             r.set_paused(video_sound);
             let mut failed = None;
