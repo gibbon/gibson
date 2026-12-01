@@ -6,13 +6,13 @@
 // The script names towers in the demo folder (C:\gibson); a step whose tower
 // isn't there is skipped.
 
-use crate::{settings, theme, viewer, Running};
+use crate::{settings, theme, viewer, Running, DEFAULT_MUSIC};
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Wait(f32),
-    Say(&'static str),
+    Caption(&'static str, &'static str), // the caption bar: what's being shown, and a line on it
     Music,
     NextTrack,
     AutoFly(f32),        // fly itself for this long
@@ -40,19 +40,22 @@ const HEIGHT: usize = 3;
 const CRT: usize = 7;
 const GLITCH: usize = 8;
 
+/// The demo's soundtrack: Voodoo People and One Love, taking turns (both get going fast).
+const TRACKS: [&str; 2] = ["vpCTMddpQNs", "iohbzmcX6zg"];
+
 const SCRIPT: &[Step] = &[
     // Over the city, the music on, then flying itself through the smoke.
     Music,
-    Wait(2.5),
-    Say("YOUR FILES. AS A CITY."),
-    Wait(2.0),
+    Caption("GIBSON", "A 3D FILE BROWSER. YOUR FOLDERS, AS A CITY."),
+    Wait(4.5),
     AutoFly(12.0),
     Home,
     Wait(3.0),
     // A file's tower, then into a folder and out again.
-    Say("EVERY TOWER IS A FILE OR FOLDER"),
+    Caption("EVERY TOWER IS A FILE", "ITS NAME, SIZE AND WHAT'S INSIDE, ON THE WALLS. CLICK ONE TO FLY THERE."),
     FlyTo("hack_the_planet.txt"),
-    Wait(4.5),
+    Wait(5.0),
+    Caption("FOLDERS", "FLY INTO ONE TO OPEN IT. BACKSPACE TAKES YOU BACK UP."),
     FlyTo("crew"),
     Wait(2.5),
     Enter("crew"),
@@ -61,13 +64,14 @@ const SCRIPT: &[Step] = &[
     Up,
     Wait(1.5),
     // Pictures: on the towers, then in the viewer with its effects.
-    Say("PICTURES AND VIDEO ON THE TOWERS"),
+    Caption("PICTURES", "THEY SHOW ON THEIR TOWERS. DOUBLE-CLICK ONE FOR THE VIEWER."),
     FlyTo("pics"),
     Wait(2.0),
     Enter("pics"),
     Wait(1.0),
     AutoFly(6.0),
     View,
+    Caption("THE VIEWER", "FULL SIZE, WITH EFFECTS: E STEPS THROUGH THEM."),
     Wait(3.0),
     ViewerFx,
     Wait(2.5),
@@ -77,11 +81,13 @@ const SCRIPT: &[Step] = &[
     Up,
     Wait(1.0),
     // Videos playing on their towers, through the tower effects.
+    Caption("VIDEO", "VIDEOS PLAY ON THEIR TOWERS AS YOU FLY PAST."),
     FlyTo("vids"),
     Wait(2.0),
     Enter("vids"),
     Wait(1.0),
     AutoFly(7.0),
+    Caption("TOWER EFFECTS", "T CHANGES HOW THE PICTURES ON THE TOWERS LOOK."),
     TowerFx(1),
     Wait(3.0),
     TowerFx(1),
@@ -90,12 +96,13 @@ const SCRIPT: &[Step] = &[
     Up,
     Wait(1.0),
     // Search.
-    Say("SEARCH"),
-    Wait(1.0),
+    Caption("SEARCH", "PRESS / AND TYPE. MATCHES LIGHT UP, ENTER FLIES TO THE BEST."),
+    Wait(1.5),
     Search("manifesto"),
     Wait(4.0),
     // Colour schemes.
     Home,
+    Caption("COLOUR SCHEMES", "C CYCLES THROUGH THEM."),
     Wait(2.0),
     Theme(1),
     Wait(2.5),
@@ -107,8 +114,10 @@ const SCRIPT: &[Step] = &[
     Wait(1.0),
     // The LOOK panel, live.
     LookOpen(true),
-    Wait(1.0),
+    Caption("THE LOOK", "L OPENS LIVE SLIDERS FOR THE ATMOSPHERE."),
+    Wait(2.0),
     FlyOn,
+    Caption("SMOKE", "DRIFTING SMOKE: HOW MUCH, HOW HIGH, WHAT COLOUR."),
     Slide(SMOKE, 100, 2.5),
     Slide(HEIGHT, 75, 2.5),
     Slide(COLOUR, 62, 3.0),
@@ -116,27 +125,31 @@ const SCRIPT: &[Step] = &[
     Slide(COLOUR, 0, 1.5),
     Slide(HEIGHT, 30, 1.5),
     Slide(SMOKE, 50, 1.5),
+    Caption("CRT", "AN OLD CURVED SCREEN: SCANLINES, SHADOW MASK, FLICKER."),
     Slide(CRT, 95, 2.0),
     Wait(1.5),
     Slide(CRT, 35, 1.5),
+    Caption("GLITCH", "THE SIGNAL BREAKS UP NOW AND THEN."),
     Slide(GLITCH, 100, 1.5),
     Wait(2.5),
     Slide(GLITCH, 25, 1.0),
     LookOpen(false),
     // The garbage file.
     Home,
+    Caption("SOMETHING HIDDEN", "SEARCH FOR THE GARBAGE FILE..."),
     Wait(2.5),
     Search("garbage"),
-    Say("HIDDEN FILE FOUND"),
     Wait(3.5),
+    Caption("THE GARBAGE FILE", "...AND TRY TO COPY IT."),
     EnterSecret,
     Wait(1.0),
-    // Out.
+    // The radio, and out.
+    Caption("PIRATE RADIO", "THE SOUNDTRACK PLAYS IN THE CORNER. M ON / OFF, N NEXT TRACK."),
     NextTrack,
     Home,
-    Wait(4.0),
-    Say("HACK THE PLANET"),
     Wait(5.0),
+    Caption("HACK THE PLANET", "GIBSON. FREE FOR WINDOWS, MAC AND LINUX: GITHUB.COM/GIBBON/GIBSON"),
+    Wait(7.0),
 ];
 
 pub struct Demo {
@@ -144,12 +157,21 @@ pub struct Demo {
     since: Instant,       // the current step started
     started: bool,        // the current step has done its opening move
     from: u32,            // Slide: the slider's value when it started
+    caption: Option<(&'static str, &'static str, Instant)>, // showing, since
     saved: settings::Settings, // to put back afterwards
 }
 
 impl Demo {
     pub fn new(saved: settings::Settings) -> Demo {
-        Demo { step: 0, since: Instant::now(), started: false, from: 0, saved }
+        Demo { step: 0, since: Instant::now(), started: false, from: 0, caption: None, saved }
+    }
+
+    /// For the HUD: the caption, its line typed out so far, and the cursor blinking.
+    pub fn caption(&self) -> Option<(String, String, usize, bool)> {
+        let (title, line, since) = self.caption?;
+        let t = since.elapsed().as_secs_f32();
+        let shown = ((t - 0.3).max(0.0) * 40.0) as usize; // 40 letters a second
+        Some((title.to_string(), line.to_string(), shown, (t * 2.5) as u32 % 2 == 0))
     }
 }
 
@@ -182,14 +204,16 @@ impl Running {
         let ready = self.loading.is_none() && self.city.is_some() && self.city_since.elapsed().as_secs_f32() > 1.0;
         match step {
             Wait(s) => t >= s,
-            Say(text) => {
-                self.say(text, false);
+            Caption(title, line) => {
+                if let Some(d) = &mut self.demo {
+                    d.caption = Some((title, line, Instant::now()));
+                }
                 true
             }
             Music => {
-                if self.music.is_none() && self.radio.is_none() {
-                    self.start_music();
-                }
+                self.music = None;
+                self.radio = None;
+                self.start_radio_with(DEFAULT_MUSIC, &TRACKS);
                 true
             }
             NextTrack => {

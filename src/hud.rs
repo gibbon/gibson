@@ -94,6 +94,7 @@ pub struct HudState {
     pub dwell: Option<(String, f32)>,    // inside a folder tower: its name, 0..1 until it opens
     pub radio: Option<(bool, bool)>,     // YouTube player in the corner: playing yet, blink
     pub look: Option<[u32; crate::settings::LOOK_N]>, // LOOK panel open: its slider values
+    pub caption: Option<(String, String, usize, bool)>, // --demo: title, line, letters of it shown, cursor
 }
 
 pub struct Hud {
@@ -443,6 +444,7 @@ impl Hud {
         let hint = "? HELP   DRAG look   WASD fly   CLICK fly to   DOUBLE-CLICK open   / search   BACKSPACE up";
         let small = 13.0 * s;
         match &st.hover {
+            _ if st.caption.is_some() => {} // the demo's captions say what's going on
             Some(hv) => {
                 let big = 22.0 * s;
                 let name = hv.name.to_uppercase();
@@ -476,6 +478,10 @@ impl Hud {
 
         if let (Some(vals), None) = (st.look, &st.viewer) {
             self.look_panel(&vals, st.hot, fonts);
+        }
+
+        if let Some((title, line, shown, cursor)) = &st.caption {
+            self.caption(title, line, *shown, *cursor, fonts);
         }
 
         self.help_open = st.help;
@@ -553,6 +559,32 @@ impl Hud {
         let hint = "DRAG THE BARS";
         let hw = text_width(&fonts.mono, 12.0 * s, hint);
         self.text(&fonts.mono, 12.0 * s, (r.x + r.w) as f32 - hw - 18.0 * s, (rr.y + u(17.0)) as f32, hint, DIM, 0.9);
+    }
+
+    /// The demo's caption, low in the middle: what's being shown (big), and a line
+    /// about it, typed out with a cursor.
+    fn caption(&mut self, title: &str, line: &str, shown: usize, cursor: bool, fonts: &Fonts) {
+        let s = self.scale;
+        let u = |v: f32| (v * s).round() as i32;
+        let (w, h) = (self.w as i32, self.h as i32);
+        let (big, small) = (26.0 * s, 17.0 * s);
+        // Clear of the radio in the bottom-right corner.
+        let room = (w - 2 * u(400.0)).max(w / 2) as f32;
+        let title = shorten(&fonts.wide, big, title, room);
+        let line = shorten(&fonts.mono, small, line, room);
+        let typed: String = line.chars().take(shown).collect();
+        let tw = (text_width(&fonts.wide, big, &title).max(text_width(&fonts.mono, small, &line))) as i32;
+        let r = Rect { x: (w - tw) / 2 - u(24.0), y: h - u(150.0), w: tw + u(48.0), h: u(84.0) };
+        self.fill(r, [0.0, 0.012, 0.035], 0.82);
+        self.frame(r, CYAN, 0.55);
+        self.fill(Rect { x: r.x, y: r.y, w: u(4.0), h: r.h }, CYAN, 0.95);
+        self.fill(Rect { x: r.x + r.w - u(4.0), y: r.y, w: u(4.0), h: r.h }, CYAN, 0.95);
+        let x = (r.x + u(24.0)) as f32;
+        self.text(&fonts.wide, big, x, (r.y + u(38.0)) as f32, &title, CYAN, 1.0);
+        let end = self.text(&fonts.mono, small, x, (r.y + u(66.0)) as f32, &typed, CYAN, 0.9);
+        if cursor {
+            self.fill(Rect { x: end.round() as i32 + u(3.0), y: r.y + u(52.0), w: u(9.0), h: u(17.0) }, CYAN, 0.85);
+        }
     }
 
     /// Inside a folder tower: "ENTERING NAME" and a bar filling until it opens.

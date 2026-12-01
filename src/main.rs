@@ -769,9 +769,14 @@ impl Running {
 
     /// A YouTube link: its player in the corner, or else the browser.
     fn start_radio(&mut self, link: &str) {
+        self.start_radio_with(link, &DEFAULT_TRACKS);
+    }
+
+    /// The radio, on `link`; the default link plays a random one of `tracks`, then another.
+    fn start_radio_with(&mut self, link: &str, tracks: &[&str]) {
         if let Some(mut src) = radio::source(link) {
             if link == DEFAULT_MUSIC {
-                src.pick = DEFAULT_TRACKS.iter().map(|s| s.to_string()).collect();
+                src.pick = tracks.iter().map(|s| s.to_string()).collect();
             }
             match radio::Radio::new(&self.window, &src, self.settings.volume) {
                 Ok(r) => {
@@ -1321,7 +1326,7 @@ impl Running {
                     .map(|_| ((v.volume * 100.0).round() as u32, v.muted)),
                 error: v.error.clone(),
             }),
-            hover,
+            hover: if self.demo.is_some() { None } else { hover },
             selected,
             status,
             warn,
@@ -1336,6 +1341,7 @@ impl Running {
             }),
             radio: self.radio.as_ref().map(|(_, since, playing)| (*playing, since.elapsed().as_millis() / 600 % 2 == 0)),
             look: self.look_open.then_some(self.settings.look),
+            caption: self.demo.as_ref().and_then(demo::Demo::caption),
         };
         // Hover changes every frame while flying past names: cap the redraw rate.
         if self.hud_drawn.elapsed() < HUD_MIN_INTERVAL && self.hud.w == w && self.hud.h == h {
