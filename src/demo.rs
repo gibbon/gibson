@@ -62,7 +62,7 @@ const SCRIPT: &[Step] = &[
     Enter("pics"),
     Wait(1.0),
     Caption("PICTURES", "THEY SHOW ON THEIR TOWERS."),
-    FlyOn,
+    FlyLevel,
     Wait(5.0),
     // Showing the range while it flies: colour schemes, smoke colour, CRT, glitch.
     Caption("MAKE IT YOURS", "COLOUR SCHEMES (C) AND EFFECTS (L), ALL LIVE."),
@@ -298,6 +298,7 @@ impl Running {
                 });
                 if let (Some(af), Some(h)) = (&mut self.autofly, h) {
                     af.level = Some(h.max(4.0));
+                    af.side = 0.6; // looking at the towers going by, not down the street
                     log::info!("demo: flying level at {:.1}", h.max(4.0));
                 }
                 true
