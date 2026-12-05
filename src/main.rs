@@ -1533,7 +1533,18 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, is_synthetic, .. } if s.demo.is_some() => {
                 // Any key stops the demo (not ones the system replays as the window
                 // gets focus, or held ones repeating).
-                if event.state == ElementState::Pressed && !is_synthetic && !event.repeat {
+                let waiting = s.demo.as_ref().is_some_and(|d| d.waiting);
+                let go = matches!(
+                    event.physical_key,
+                    PhysicalKey::Code(KeyCode::Space | KeyCode::Enter | KeyCode::NumpadEnter)
+                );
+                let esc = event.physical_key == PhysicalKey::Code(KeyCode::Escape);
+                if event.state != ElementState::Pressed || is_synthetic || event.repeat {
+                } else if waiting && go {
+                    if let Some(d) = &mut s.demo {
+                        d.go();
+                    }
+                } else if !waiting || esc {
                     log::info!("demo: stopped by {:?}", event.physical_key);
                     s.demo_stop();
                     s.say("DEMO STOPPED", false);

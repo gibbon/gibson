@@ -225,6 +225,7 @@ const SCRIPT: &[Step] = &[
 ];
 
 pub struct Demo {
+    pub waiting: bool,    // ready, for Space / Enter (time to point a recorder at the window)
     step: usize,
     since: Instant,       // the current step started
     started: bool,        // the current step has done its opening move
@@ -239,11 +240,23 @@ pub struct Demo {
 
 impl Demo {
     pub fn new(saved: settings::Settings, root: std::path::PathBuf) -> Demo {
-        Demo { root, into: None, step: 0, since: Instant::now(), started: false, from: 0, caption: None, start: Instant::now(), switched: false, saved }
+        Demo { waiting: true, root, into: None, step: 0, since: Instant::now(), started: false, from: 0, caption: None, start: Instant::now(), switched: false, saved }
+    }
+
+    /// Go (Space / Enter on the ready screen): the clock starts now.
+    pub fn go(&mut self) {
+        log::info!("demo: started");
+        self.waiting = false;
+        self.since = Instant::now();
+        self.start = Instant::now();
     }
 
     /// For the HUD: the caption, its line typed out so far, and the cursor blinking.
     pub fn caption(&self) -> Option<(String, String, usize, bool)> {
+        if self.waiting {
+            let line = "SPACE OR ENTER TO START. ESC TO CANCEL.";
+            return Some(("DEMO READY".into(), line.into(), line.len(), true));
+        }
         let (title, line, since) = self.caption?;
         let t = since.elapsed().as_secs_f32();
         let shown = ((t - 0.3).max(0.0) * 40.0) as usize; // 40 letters a second
@@ -255,6 +268,9 @@ impl Running {
     /// Runs the demo's current step; on to the next when it's done.
     pub(crate) fn demo_tick(&mut self) {
         let Some(d) = &self.demo else { return };
+        if d.waiting {
+            return;
+        }
         if !d.switched && d.start.elapsed().as_secs_f32() >= SWITCH_AT {
             if let Some((r, ..)) = &self.radio {
                 r.play(ONE_LOVE);
