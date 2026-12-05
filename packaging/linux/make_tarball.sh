@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Packages the Linux build: dist/Gibson-linux-x86_64.tar.gz, or with FFMPEG=<dir>
-# (holding a slim ffmpeg from packaging/ffmpeg/build.sh) the -full one, carrying
-# ffmpeg next to gibson. Run from the repo root after `cargo build --release`.
+# Packages the Linux build: dist/Gibson-linux-x86_64.tar.gz. With FFMPEG=<dir>
+# (holding a slim ffmpeg from packaging/ffmpeg/build.sh) it carries that ffmpeg
+# next to gibson, as the releases do. Run from the repo root after `cargo build --release`.
 set -euo pipefail
 
 name=Gibson-linux-x86_64
-[ -n "${FFMPEG:-}" ] && name=$name-full
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 dir=$stage/gibson

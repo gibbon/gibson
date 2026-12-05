@@ -1,7 +1,6 @@
 # Builds Gibson for Windows (.exe), macOS (universal .app) and Linux (x86_64
-# tarball) on every push, each
-# twice: a small download that uses an installed FFmpeg, and a "full" one carrying
-# its own slim FFmpeg (built here from source, cached between runs).
+# tarball) on every push, each carrying its own slim FFmpeg (built here from
+# source, cached between runs).
 # Pushing a tag like v0.2.0 also publishes them all as a GitHub Release, with the
 # FFmpeg source tarball alongside (as its LGPL licence asks).
 name: build
@@ -102,13 +101,12 @@ jobs:
         run: |
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item target/release/gibson.exe, README.md, LICENSE dist/
-          Compress-Archive -Path dist/* -DestinationPath Gibson-windows.zip
-          # Full: the same, plus ffmpeg.exe next to gibson.exe.
+          # ffmpeg.exe next to gibson.exe.
           ./ffmpeg-out/ffmpeg.exe -hide_banner -version | Select-Object -First 1
           Copy-Item ffmpeg-out/ffmpeg.exe dist/
           Copy-Item packaging/ffmpeg/NOTICE.txt dist/FFMPEG-NOTICE.txt
           Copy-Item ffmpeg-out/COPYING.LGPLv2.1 dist/FFMPEG-COPYING.LGPLv2.1.txt
-          Compress-Archive -Path dist/* -DestinationPath Gibson-windows-full.zip
+          Compress-Archive -Path dist/* -DestinationPath Gibson-windows.zip
           Copy-Item ffmpeg-out/ffmpeg-*.tar.xz .
           Get-ChildItem *.zip, *.tar.xz | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
@@ -116,7 +114,6 @@ jobs:
           name: Gibson-windows
           path: |
             Gibson-windows.zip
-            Gibson-windows-full.zip
             ffmpeg-*.tar.xz
 
   macos:
@@ -139,7 +136,6 @@ jobs:
       - run: |
           chmod +x ffmpeg-out/ffmpeg
           ffmpeg-out/ffmpeg -hide_banner -version | head -1
-          bash packaging/macos/make_app.sh
           FFMPEG=ffmpeg-out bash packaging/macos/make_app.sh
           ls -la dist/*.zip
       - uses: actions/upload-artifact@v4
@@ -168,7 +164,6 @@ jobs:
           set -euo pipefail
           chmod +x ffmpeg-out/ffmpeg
           ffmpeg-out/ffmpeg -hide_banner -version | head -1
-          bash packaging/linux/make_tarball.sh
           FFMPEG=ffmpeg-out bash packaging/linux/make_tarball.sh
           ls -la dist/
       - uses: actions/upload-artifact@v4

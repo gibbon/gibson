@@ -24,22 +24,18 @@ Press **?** (or F1) in the app for every key.
 
 ## Download
 
-Get the latest build from the [Releases](../../releases) page. Each platform has
-two downloads:
-
-- **`-full`**: includes FFmpeg, so video towers and the video player work
-  straight away. Recommended.
-- **Plain**: smaller, and uses an FFmpeg you've installed yourself (see below).
+Get the latest build from the [Releases](../../releases) page. Each download
+includes FFmpeg, so video towers and the video player work straight away.
 
 ### Windows
 
-1. Download `Gibson-windows-full.zip`, unzip it, and run `gibson.exe`.
+1. Download `Gibson-windows.zip`, unzip it, and run `gibson.exe`.
 2. The app isn't code-signed, so Windows SmartScreen may warn the first time:
    click **More info → Run anyway**.
 
 ### macOS (Apple Silicon and Intel, macOS 11+)
 
-1. Download `Gibson-macos-full.zip`, unzip it, and drag **Gibson.app** to Applications.
+1. Download `Gibson-macos.zip`, unzip it, and drag **Gibson.app** to Applications.
 2. The app isn't notarised by Apple ("unidentified developer"), so the first time:
    - macOS 15 and later: open it once (it will be blocked), then go to
      **System Settings → Privacy & Security** and click **Open Anyway**.
@@ -48,8 +44,8 @@ two downloads:
 
 ### Linux (x86_64)
 
-1. Download `Gibson-linux-x86_64-full.tar.gz` and unpack it:
-   `tar -xzf Gibson-linux-x86_64-full.tar.gz`
+1. Download `Gibson-linux-x86_64.tar.gz` and unpack it:
+   `tar -xzf Gibson-linux-x86_64.tar.gz`
 2. Run `gibson/gibson`. Works on X11 and Wayland. Needs Vulkan (Mesa or your
    GPU's driver); OpenGL is tried if Vulkan isn't there.
 3. Optional: `gibson/install.sh` adds it to your app menu (just for you, in
@@ -58,21 +54,15 @@ two downloads:
 Built on Ubuntu 22.04, so it needs glibc 2.35 or newer (most distros from 2022 on).
 Sound uses ALSA (PipeWire and PulseAudio provide it).
 
-### Video previews need FFmpeg
-
-The `-full` downloads include it. With a plain download, images work out of the
-box, but for video towers and the video player install FFmpeg:
-
-- Windows: `winget install Gyan.FFmpeg` (then restart Gibson)
-- macOS: `brew install ffmpeg` (Homebrew)
-- Linux: your package manager, e.g. `sudo apt install ffmpeg`
-
-Without it, Gibson still runs; videos just show as ordinary file towers.
+### FFmpeg
 
 The bundled FFmpeg is a slim, decode-only build of FFmpeg 9.1 under the LGPL
 (v2.1 or later); see `FFMPEG-NOTICE.txt` in the download, and
 `packaging/ffmpeg/build.sh` for how it's built. Its exact source is attached to
-each release. Gibson uses an `ffmpeg` next to itself first, then the system's.
+each release. Gibson uses an `ffmpeg` next to itself first, then the system's
+(so a build from source can use an installed one, e.g. `winget install Gyan.FFmpeg`,
+`brew install ffmpeg` or `sudo apt install ffmpeg`). Without any, Gibson still
+runs; videos just show as ordinary file towers.
 
 ## Start somewhere else
 
@@ -128,7 +118,7 @@ cargo run --release
 ```
 
 Pushing a tag like `v0.2.0` makes GitHub Actions build the Windows `.exe`, the
-universal macOS `.app` and the Linux tarball, each with and without FFmpeg, and attach them to a
+universal macOS `.app` and the Linux tarball, each with FFmpeg, and attach them to a
 release (see `.github/workflows/build.yml`, `packaging/macos/make_app.sh` and
 `packaging/linux/make_tarball.sh` and `packaging/ffmpeg/build.sh`).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds dist/Gibson.app (universal: Apple Silicon + Intel) and dist/Gibson-macos.zip.
-# With FFMPEG=<dir> (holding ffmpeg, COPYING.LGPLv2.1), the app carries that ffmpeg
-# and the zip is dist/Gibson-macos-full.zip instead.
+# With FFMPEG=<dir> (holding ffmpeg, COPYING.LGPLv2.1), the app carries that ffmpeg,
+# as the releases do.
 # Run on a Mac after:
 #   cargo build --release --target aarch64-apple-darwin
 #   cargo build --release --target x86_64-apple-darwin
@@ -13,7 +13,6 @@ cd "$(dirname "$0")/../.."
 VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
 APP=dist/Gibson.app
 ZIP=Gibson-macos.zip
-[ -n "${FFMPEG:-}" ] && ZIP=Gibson-macos-full.zip
 rm -rf "$APP" "dist/$ZIP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -36,7 +35,7 @@ rm -rf "$ICONSET"
 
 sed "s/@VERSION@/$VERSION/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
 
-# The full download: ffmpeg next to gibson, which looks there first.
+# ffmpeg next to gibson, which looks there first.
 if [ -n "${FFMPEG:-}" ]; then
     cp "$FFMPEG/ffmpeg" "$APP/Contents/MacOS/ffmpeg"
     chmod +x "$APP/Contents/MacOS/ffmpeg"

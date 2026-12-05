@@ -117,7 +117,8 @@ Milestone 1 committed (968ee10). Git identity is set globally.
   YouTube's terms: the player stays visible (>= 200x200), unmodified, never
   rendered into the 3D scene. Linux, missing WebView2, embed errors or 20 s of
   silence fall back to opening the link in the browser.
-- Since v0.2.0 each platform also has a `-full` zip carrying a slim FFmpeg 9.1
+- Since v0.2.6 each platform has one download, carrying a slim FFmpeg 9.1 (v0.2.0-v0.2.5
+  also had a plain one; the FFmpeg one was "-full")
   (packaging/ffmpeg/build.sh: LGPL, static, decode-only, no external libs;
   ~21 MB exe on Windows, universal on macOS), built in CI and cached by the
   script's hash; the release attaches ffmpeg-9.1.tar.xz for the LGPL. Gibson
